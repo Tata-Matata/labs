@@ -37,7 +37,7 @@ jobs:
         with:
           ref: ${{ inputs.git_ref }}
       - name: Check migration image consistency
-        run: bash scripts/check-migration-image.sh
+        run: bash .github/scripts/check-migration-image.sh
 
   test-backend:
     runs-on: ubuntu-latest

@@ -288,7 +288,7 @@ both locations:
 From the repository root, verify that the versions match:
 
 ```bash
-bash scripts/check-migration-image.sh
+bash .github/scripts/check-migration-image.sh
 ```
 
 CI runs this same check. It fails if one manifest still uses the old version,
