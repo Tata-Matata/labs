@@ -275,3 +275,21 @@ Here, `../db/migrations` is an explicit host directory mapped to
 `/migrations` inside the container. The named `labs_pgdata` volume and this
 bind mount both store data outside the container, but only the bind mount
 specifies an easily recognizable host path in the Compose file.
+
+## Keep the migration image consistent
+
+The local Compose setup and the Kubernetes migration Job both specify the
+`migrate/migrate` image separately. Before changing its version, update it in
+both locations:
+
+- `local-db/docker-compose.yml`
+- `k8s/database/migration-job.yaml`
+
+From the repository root, verify that the versions match:
+
+```bash
+bash scripts/check-migration-image.sh
+```
+
+CI runs this same check. It fails if one manifest still uses the old version,
+preventing the build from continuing until both locations match.

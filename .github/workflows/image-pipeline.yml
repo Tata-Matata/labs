@@ -30,6 +30,15 @@ env:
   FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/labs-frontend
 
 jobs:
+  check-migration-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.git_ref }}
+      - name: Check migration image consistency
+        run: bash scripts/check-migration-image.sh
+
   test-backend:
     runs-on: ubuntu-latest
     steps:
@@ -65,7 +74,7 @@ jobs:
       TRIVY_FILESYS_SARIF_REPORT: trivy-fs-results.sarif
     runs-on: ubuntu-latest
     # only if both jobs succeed
-    needs: [test-backend, test-frontend]
+    needs: [check-migration-image, test-backend, test-frontend]
     permissions:
       contents: read
       security-events: write
@@ -102,7 +111,7 @@ jobs:
 
   build-and-push:
     runs-on: ubuntu-latest
-    needs: [test-backend, test-frontend]
+    needs: [check-migration-image, test-backend, test-frontend]
     permissions:
       contents: read
       packages: write
