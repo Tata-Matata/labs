@@ -1,4 +1,3 @@
-version: "3.9"
 services:
   postgres:
     image: postgres:16
@@ -12,7 +11,25 @@ services:
       - "5432:5432"
     volumes:
       - labs_pgdata:/var/lib/postgresql/data
-      - ../db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labs -d labs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    image: migrate/migrate:v4.18.3
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - "-path"
+      - "/migrations"
+      - "-database"
+      - "postgres://labs:labs@postgres:5432/labs?sslmode=disable"
+      - "up"
+    volumes:
+      - ../db/migrations:/migrations:ro
 
 volumes:
   labs_pgdata:
