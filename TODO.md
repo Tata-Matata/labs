@@ -1,5 +1,9 @@
 # TODO
 
+## CNPG Backup for Postgres
+
+Basic backups are not automatic unless explicitly configured. CNPG manages PostgreSQL, but a backup destination must also be configured.
+
 ## Migration to https will break on sameOrigin check in origin.go if there is tls termination on the load balancer
 
 #### Background
