@@ -170,10 +170,14 @@ This begins a second service. It is a short-lived container that applies
 database migrations and then exits.
 
 ```yaml
-    image: migrate/migrate:v4.18.3
+    build:
+      context: ..
+      dockerfile: db/Dockerfile
 ```
 
-The container uses the `migrate` tool, version `v4.18.3`.
+The service builds the same migration image used in CI and Kubernetes. The image
+uses the `migrate` tool version configured by `db/Dockerfile` and contains the
+SQL files from `db/migrations`.
 
 ```yaml
     depends_on:
@@ -265,25 +269,17 @@ the Compose file. You can inspect the managed host path with:
 docker volume inspect local-db_labs_pgdata
 ```
 
-This differs from the migration bind mount:
-
-```yaml
-- ../db/migrations:/migrations:ro
-```
-
-Here, `../db/migrations` is an explicit host directory mapped to
-`/migrations` inside the container. The named `labs_pgdata` volume and this
-bind mount both store data outside the container, but only the bind mount
-specifies an easily recognizable host path in the Compose file.
+Migration files are copied into the migration image by `db/Dockerfile`, so
+local and Kubernetes runs use the same packaging layout.
 
 ## Keep the migration image consistent
 
-The local Compose setup and the Kubernetes migration Job both specify the
-`migrate/migrate` image separately. Before changing its version, update it in
+The local Compose setup and the migration image specify the same
+`migrate/migrate` base separately. Before changing its version, update it in
 both locations:
 
 - `local-db/docker-compose.yml`
-- `k8s/database/migration-job.yaml`
+- `db/Dockerfile`
 
 From the repository root, verify that the versions match:
 
@@ -292,4 +288,5 @@ bash .github/scripts/check-migration-image.sh
 ```
 
 CI runs this same check. It fails if one manifest still uses the old version,
-preventing the build from continuing until both locations match.
+preventing the build from continuing until both locations match. It also checks
+that the Kubernetes Job uses the packaged `labs-migrations` image.

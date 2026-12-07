@@ -32,3 +32,14 @@ SchemaSpy
 DBeaver ERD
 dbdiagram.io
 PlanetScale-style schema diffs, without being database-specific
+
+
+### CI approach
+
+
+### Further reading
+
+- learn proper migration design
+- transactional DDL
+- backward-compatible schema changes
+- zero-downtime database deployments 

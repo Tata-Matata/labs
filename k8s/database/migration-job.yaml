@@ -14,7 +14,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: migrate
-          image: migrate/migrate:v4.18.3
+          image: ghcr.io/tata-matata/labs-migrations:v1.0.0
           args:
             - "-path"
             - "/migrations"
@@ -27,11 +27,3 @@ spec:
                 secretKeyRef:
                   name: labs-postgres-app
                   key: uri
-          volumeMounts:
-            - name: migrations
-              mountPath: /migrations
-              readOnly: true
-      volumes:
-        - name: migrations
-          configMap:
-            name: labs-db-migrations

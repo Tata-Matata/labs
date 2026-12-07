@@ -18,7 +18,11 @@ services:
       retries: 10
 
   migrate:
-    image: migrate/migrate:v4.18.3
+    build:
+      context: ..
+      dockerfile: db/Dockerfile
+      args:
+        BASE_IMAGE: migrate/migrate:v4.18.3@sha256:94f6a2ee1c19baddeb924395e378c1f5e42995c3473859d89177325cd6f6a96f
     depends_on:
       postgres:
         condition: service_healthy
@@ -28,8 +32,6 @@ services:
       - "-database"
       - "postgres://labs:labs@postgres:5432/labs?sslmode=disable"
       - "up"
-    volumes:
-      - ../db/migrations:/migrations:ro
 
 volumes:
   labs_pgdata:
