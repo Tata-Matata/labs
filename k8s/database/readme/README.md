@@ -11,6 +11,25 @@ The image uses `golang-migrate` as its base and copies `db/migrations` into
 `/migrations`. The migration Job runs the `up` command against the CNPG
 connection URI.
 
+CI publishes immutable tags with the source branch and commit:
+
+```
+feature/add-categories -> feature-add-categories-a81f3d2
+main                    -> main-b92e4e1
+```
+
+For example:
+
+```
+ghcr.io/tata-matata/labs-backend:feature-add-categories-a81f3d2
+ghcr.io/tata-matata/labs-frontend:feature-add-categories-a81f3d2
+ghcr.io/tata-matata/labs-migrations:feature-add-categories-a81f3d2
+```
+
+Branch names are normalized to Docker tags by replacing characters other than
+letters, digits, `.`, `_`, and `-` with `-`. Release builds continue to use the
+release tag, such as `v1.2.3`, and also publish a `sha-<short commit>` tag.
+
 We prefer this approach to storing migration files in a ConfigMap, because its size is limited and eventually, with a growing number of migration files it may not fit any more. 
 
 Every deployment uses an immutable, versioned image containing the exact SQL files
@@ -99,7 +118,7 @@ The CNPG pod and webhook must be running before creating a PostgreSQL cluster.
 ## Set up CNPG in the cluster
 
 ```
-kubectl apply -k k8s
+kubectl apply -f k8s/database/postgres.yaml
 ```
 
 #### Wait for CNPG:

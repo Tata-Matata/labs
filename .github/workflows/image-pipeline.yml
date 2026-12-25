@@ -1,29 +1,26 @@
 name: Image Pipeline
 
 on:
+  # input variables are passed from the calling workflow
   workflow_call:
-    inputs:
+    # anchor to enable re-use of inputs in workflow_dispatch block
+    inputs: &pipeline_inputs
       git_ref:
         required: true
         type: string
       image_version:
         required: true
         type: string
+      tag_strategy:
+        required: false
+        type: string
+        default: semver
       publish_images:
         required: true
         type: boolean
   workflow_dispatch:
-    inputs:
-      git_ref:
-        required: true
-        type: string
-      image_version:
-        required: true
-        type: string
-      publish_images:
-        required: true
-        type: boolean
-
+    # reference to inputs defined in workflow_call
+    inputs: *pipeline_inputs
 env:
   REGISTRY: ghcr.io
   BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/labs-backend
@@ -154,10 +151,13 @@ jobs:
           cache: true
 
       - name: Set image names and tags
-        run: |
-          echo "IMAGE=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/labs-$COMPONENT" >> "$GITHUB_ENV"
-          echo "IMAGE_VERSION=${{ inputs.image_version }}" >> "$GITHUB_ENV"
-          echo "COMMIT_TAG=sha-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
+        env:
+          IMAGE_OWNER: ${{ github.repository_owner }}
+          IMAGE_VERSION: ${{ inputs.image_version }}
+          TAG_STRATEGY: ${{ inputs.tag_strategy }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash .github/scripts/set-image-tags.sh
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -171,6 +171,7 @@ jobs:
           load: true
           # GitHub Actions cache backend (type=gha) persists BuildKit layer
           # cache across separate CI and release runs on ephemeral runners.
+          # s. docs/buildkit.md
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
           build-args: |
@@ -215,11 +216,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
+        
+        # for releases - publish release tag and additionally commit hash tag
+        # for non-release branches commit hash is already in IMAGE_TAG
       - name: Tag and push ${{ matrix.component }} image
         if: ${{ inputs.publish_images }}
         run: |
-          docker tag "$LOCAL_IMAGE" "$IMAGE:$IMAGE_VERSION"
-          docker tag "$LOCAL_IMAGE" "$IMAGE:$COMMIT_TAG"
-          docker push "$IMAGE:$IMAGE_VERSION"
-          docker push "$IMAGE:$COMMIT_TAG"
+          docker tag "$LOCAL_IMAGE" "$IMAGE:$IMAGE_TAG"
+          docker push "$IMAGE:$IMAGE_TAG"
+
+          if [[ "${{ inputs.tag_strategy }}" == "semver" ]]; then
+            docker tag "$LOCAL_IMAGE" "$IMAGE:$COMMIT_TAG"
+            docker push "$IMAGE:$COMMIT_TAG"
+          fi

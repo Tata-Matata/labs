@@ -2,16 +2,26 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_images:
+        description: Publish images for the selected branch
+        required: false
+        default: false
+        type: boolean
   push:
-    paths-ignore: &docs
-      - "**.md"
-      - "labs-docs/**"
-      - "publish/**"
   pull_request:
-    paths-ignore: *docs
+
+  # for possible future use, when Require merge queue can be enabled in Rule set for main branch
+  # currently not possible for the individiual public repo
+  # s. docs/merge_queus.md for explanation    
+  merge_group:
+    types: [checks_requested]
+    branches: [main]
 
 jobs:
   # A push to a branch with an open PR is covered by the pull_request run
+  # Otherwise, if we push into branch with open PR, the pipeline runs twice - 
+  #  once for pull request and once for the branch. We only want it to run for PR
   gate:
     runs-on: ubuntu-latest
     permissions:
@@ -20,7 +30,7 @@ jobs:
       run: ${{ steps.check.outputs.run }}
     steps:
       - id: check
-        name: Run pipeline only if push to main or to feature branch without corresponding PR open
+        name: Run pipeline only if pull_request OR push to main OR push to feature branch without corresponding PR open
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
@@ -38,11 +48,20 @@ jobs:
     if: needs.gate.outputs.run == 'true'
     uses: ./.github/workflows/image-pipeline.yml
     permissions:
+      #  lets its GITHUB_TOKEN check out repository code
       contents: read
+      # allows to publish container images to GHCR.
       packages: write
+      # allows to upload security scan results to GitHub
       security-events: write
+    # passes the secrets available to this workflow to the called workflow, rather than listing them individually
     secrets: inherit
+    # passes inputs from the calling workflow to the reusable workflow
     with:
       git_ref: ${{ github.sha }}
-      image_version: ci-0.0.${{ github.run_number }}
-      publish_images: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      image_version: ci
+      tag_strategy: branch
+      # only if push into main
+      # OR pull request (not from fork but current repo)
+      # OR manually triggered workflow run with publish_image explicitly set to true
+      publish_images: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.publish_images) }}
