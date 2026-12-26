@@ -1,0 +1,304 @@
+name: CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_images:
+        description: Publish images for the selected branch
+        required: false
+        default: false
+        type: boolean
+      validation_only:
+        description: Run checks without building container images
+        required: false
+        default: false
+        type: boolean
+  push:
+    paths-ignore: &ignored_paths
+      - "**.md"
+      - "labs-docs/**"
+      - "publish/**"
+  pull_request:
+    paths-ignore: *ignored_paths
+
+  # for possible future use, when Require merge queue can be enabled in Rule set for main branch
+  # currently not possible for the individiual public repo
+  # s. docs/merge_queus.md for explanation    
+  merge_group:
+    types: [checks_requested]
+    branches: [main]
+
+jobs:
+  # A push to a branch with an open PR is covered by the pull_request run
+  # Otherwise, if we push into branch with open PR, the pipeline runs twice - 
+  #  once for pull request and once for the branch. We only want it to run for PR
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+      build_images: ${{ steps.check.outputs.build_images }}
+      publish_images: ${{ steps.check.outputs.publish_images }}
+    steps:
+      - id: check
+        name: Run pipeline only if pull_request OR push to main OR push to feature branch without corresponding PR open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+          BUILD_IMAGES: ${{ !inputs.validation_only }}
+          PUBLISH_REQUESTED: ${{ inputs.publish_images }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          run=true
+          build_images="$BUILD_IMAGES"
+          publish_images=false
+
+          if [[ "$EVENT" == "push" && "$BRANCH" != "main" ]]; then
+            open="$(gh api "repos/$REPOSITORY/pulls?state=open&head=$REPOSITORY_OWNER:$BRANCH" --jq length)"
+            if [ "$open" -gt 0 ]; then run=false; fi
+          fi
+
+          if [[ "$run" == "true" && "$build_images" == "true" ]]; then
+            if [[ "$EVENT" == "push" && "$REF" == "refs/heads/main" ]] ||
+               [[ "$EVENT" == "pull_request" && "$PR_HEAD_REPOSITORY" == "$REPOSITORY" ]] ||
+               [[ "$EVENT" == "workflow_dispatch" && "$PUBLISH_REQUESTED" == "true" ]]; then
+              publish_images=true
+            fi
+          fi
+
+          {
+            echo "run=$run"
+            echo "build_images=$build_images"
+            echo "publish_images=$publish_images"
+          } >> "$GITHUB_OUTPUT"
+
+  check-migration-image:
+    needs: [gate]
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Check migration image consistency
+        run: bash .github/scripts/check-migration-image.sh
+
+  test-backend:
+    needs: [gate]
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+      - name: Go test
+        working-directory: backend
+        run: go test ./...
+
+  test-frontend:
+    needs: [gate]
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.10.0'
+      - name: Install deps
+        working-directory: frontend
+        run: npm ci
+      - name: Angular test
+        working-directory: frontend
+        run: npm test -- --watch=false
+
+  trivy-fs-scan:
+    env:
+      TRIVY_FILESYS_SARIF_REPORT: trivy-fs-results.sarif
+    needs: [gate, check-migration-image, test-backend, test-frontend]
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          format: sarif
+          output: ${{ env.TRIVY_FILESYS_SARIF_REPORT }}
+          exit-code: 1
+      - name: Upload Trivy fs scan results
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ env.TRIVY_FILESYS_SARIF_REPORT }}
+          category: trivy-fs
+      - name: Upload Trivy filesystem report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-fs-report
+          path: ${{ env.TRIVY_FILESYS_SARIF_REPORT }}
+
+  build-and-push:
+    needs: [gate, check-migration-image, test-backend, test-frontend]
+    if: ${{ needs.gate.outputs.run == 'true' && needs.gate.outputs.build_images == 'true' }}
+    runs-on: ubuntu-latest
+    # Every matrix leg checks out the same ref and computes the same image tag.
+    outputs:
+      image_tag: ${{ steps.set-image-tags.outputs.image_tag }}
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+    # One job per image; each leg builds, scans, uploads, and optionally pushes its component.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: backend
+            context: ./backend
+            dockerfile: ./backend/Dockerfile
+            base_image: gcr.io/distroless/static-debian12@sha256:6d635b323e6ab633016668144d38e368e2894bd824500369151573225078ee03
+            registry: https://gcr.io/v2/distroless
+          - component: frontend
+            context: ./frontend
+            dockerfile: ./frontend/Dockerfile
+            base_image: nginx/nginx-unprivileged:stable-alpine3.24@sha256:3d70878f2682858f4bce0ad924262bf98cd223a73006fc6ffafa53d3d558044e
+            registry: https://hub.docker.com/v2/namespaces
+          - component: migrations
+            context: .
+            dockerfile: ./db/Dockerfile
+            base_image: migrate/migrate:v4.18.3@sha256:94f6a2ee1c19baddeb924395e378c1f5e42995c3473859d89177325cd6f6a96f
+            registry: https://hub.docker.com/v2/namespaces
+    env:
+      COMPONENT: ${{ matrix.component }}
+      LOCAL_IMAGE: labs-${{ matrix.component }}:ci
+      TRIVY_SARIF: trivy-${{ matrix.component }}-results.sarif
+      TRIVY_JSON: trivy-${{ matrix.component }}-results.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+          cache: true
+      - name: Set image names and tags
+        id: set-image-tags
+        env:
+          IMAGE_OWNER: ${{ github.repository_owner }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash .github/scripts/set-image-tags.sh
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build ${{ matrix.component }} image
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          tags: ${{ env.LOCAL_IMAGE }}
+          load: true
+          # GitHub Actions cache backend persists BuildKit layers across workflow runs.
+          # See docs/buildkit.md.
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+          build-args: |
+            BASE_IMAGE=${{ matrix.base_image }}
+      - name: Set up Trivy CLI
+        uses: aquasecurity/setup-trivy@v0.3.1
+      - name: Trivy scan ${{ matrix.component }} image for CVEs with fixes
+        run: |
+          trivy image "$LOCAL_IMAGE" \
+            --severity HIGH,CRITICAL \
+            --ignorefile .github/workflows/trivy/trivyignore.yaml \
+            --format json --output "${{ env.TRIVY_JSON }}" \
+            --exit-code 0
+          trivy convert --format sarif --output "${{ env.TRIVY_SARIF }}" "${{ env.TRIVY_JSON }}"
+      - name: Upload Trivy ${{ matrix.component }} scan results
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ env.TRIVY_SARIF }}
+          category: trivy-${{ matrix.component }}-image-scan
+      - name: Upload Trivy ${{ matrix.component }} JSON report
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-${{ matrix.component }}-json-report
+          path: ${{ env.TRIVY_JSON }}
+      - name: Evaluate Trivy reports
+        run: |
+          deno run --allow-read="${{ env.TRIVY_JSON }}",".github/workflows/trivy/trivyignore.yaml" \
+            --allow-run=trivy --allow-net \
+            .github/workflows/trivy/trivy-gate.ts \
+            --trivyreport "${{ env.TRIVY_JSON }}" \
+            --base_image "${{ matrix.base_image }}" \
+            --registry "${{ matrix.registry }}"
+      - name: Log in to GHCR
+        if: ${{ needs.gate.outputs.publish_images == 'true' }}
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag and push ${{ matrix.component }} image
+        if: ${{ needs.gate.outputs.publish_images == 'true' }}
+        run: |
+          docker tag "$LOCAL_IMAGE" "$IMAGE:$IMAGE_TAG"
+          docker push "$IMAGE:$IMAGE_TAG"
+
+  update-image-overlay:
+    needs: [gate, trivy-fs-scan, build-and-push]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.gate.outputs.run == 'true' && needs.gate.outputs.build_images == 'true' && needs.gate.outputs.publish_images == 'true' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: staging-promotion
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/checkout@v4
+        with:
+          repository: Tata-Matata/labs-gitops
+          ref: main
+          token: ${{ secrets.GITOPS_TOKEN }}
+          path: gitops
+      - name: Propose the staging overlay update
+        env:
+          OVERLAY_FILE: k8s/overlays/staging/kustomization.yaml
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          TARGET_BRANCH: main
+          EXPECTED_HEAD_SHA: ${{ github.sha }}
+          GITOPS_DIRECTORY: gitops
+          GITOPS_REPOSITORY: Tata-Matata/labs-gitops
+          UPDATE_BRANCH: automation/update-staging-images
+          PR_TITLE: Update staging images
+          PR_BODY: Update staging to the commit-specific images built from ${{ github.sha }}.
+          GH_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+        run: bash .github/scripts/raise-pr-to-update-image-overlay.sh

@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  validate-release-tag:
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.validate.outputs.release_tag }}
+    steps:
+      - name: Validate release tag
+        id: validate
+        env:
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tag must match vMAJOR.MINOR.PATCH, got: $TAG_NAME" >&2
+            exit 1
+          fi
+          echo "release_tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+
+  verify-staged-images:
+    needs: [validate-release-tag]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      release_commit: ${{ steps.release-commit.outputs.sha }}
+      source_tag: ${{ steps.read-staging-tag.outputs.source_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-release-tag.outputs.release_tag }}
+          fetch-depth: 0
+      - name: Verify release commit is on main
+        id: release-commit
+        run: |
+          git fetch origin main --no-tags
+          release_commit="$(git rev-parse HEAD)"
+          if ! git merge-base --is-ancestor "$release_commit" origin/main; then
+            echo "Release commit $release_commit is not on main." >&2
+            exit 1
+          fi
+          echo "sha=$release_commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: Tata-Matata/labs-gitops
+          ref: main
+          token: ${{ secrets.GITOPS_TOKEN }}
+          path: gitops
+      - name: Read the staging image tag from GitOps
+        id: read-staging-tag
+        env:
+          OVERLAY_FILE: gitops/k8s/overlays/staging/kustomization.yaml
+        run: bash .github/scripts/read-overlay-image-tag.sh
+      - name: Verify staging matches the release commit
+        id: verify-source-tag
+        env:
+          SOURCE_TAG: ${{ steps.read-staging-tag.outputs.source_tag }}
+          RELEASE_COMMIT: ${{ steps.release-commit.outputs.sha }}
+        run: |
+          expected_source_tag="sha-$RELEASE_COMMIT"
+          if [[ "$SOURCE_TAG" != "$expected_source_tag" ]]; then
+            echo "Release commit $RELEASE_COMMIT expects image $expected_source_tag, but staging points to $SOURCE_TAG." >&2
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@v4
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify all staged images exist
+        env:
+          IMAGE_OWNER: ${{ github.repository_owner }}
+          SOURCE_TAG: ${{ steps.read-staging-tag.outputs.source_tag }}
+        run: |
+          owner="$(printf '%s' "$IMAGE_OWNER" | tr '[:upper:]' '[:lower:]')"
+          for component in backend frontend migrations; do
+            image="ghcr.io/$owner/labs-$component:$SOURCE_TAG"
+            docker buildx imagetools inspect "$image" > /dev/null
+            echo "Verified $image."
+          done
+
+  raise-pr-to-update-production-overlay:
+    needs: [validate-release-tag, verify-staged-images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Tata-Matata/labs-gitops
+          ref: main
+          token: ${{ secrets.GITOPS_TOKEN }}
+          path: gitops
+      - name: Propose the release for production
+        env:
+          OVERLAY_FILE: k8s/overlays/production/kustomization.yaml
+          IMAGE_TAG: ${{ needs.verify-staged-images.outputs.source_tag }}
+          RELEASE_VERSION: ${{ needs.validate-release-tag.outputs.release_tag }}
+          TARGET_BRANCH: main
+          GITOPS_DIRECTORY: gitops
+          GITOPS_REPOSITORY: Tata-Matata/labs-gitops
+          UPDATE_BRANCH: automation/promote-production-${{ needs.validate-release-tag.outputs.release_tag }}
+          PR_TITLE: Promote ${{ needs.validate-release-tag.outputs.release_tag }} to production
+          PR_BODY: |
+            Promote the tested staging images to production.
+
+            Application commit: ${{ needs.verify-staged-images.outputs.release_commit }}
+            Release: ${{ needs.validate-release-tag.outputs.release_tag }}
+          GH_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+        run: bash .github/scripts/raise-pr-to-update-image-overlay.sh

@@ -130,9 +130,9 @@ GitHub Actions cache is designed primarily around GitHub Actions workflows and t
 ##### You have multiple workflows
 
 ```
-ci.yml
-release.yml
-feature-integration.yml
+ci.yaml
+release.yaml
+feature-integration.yaml
 ```
 
 All three build the same backend image. With registry cache, you can explicitly point them at the same cache reference.

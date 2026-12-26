@@ -21,7 +21,6 @@ This repository currently includes the core application and deployment assets ne
 - a Go backend that serves lab definitions from PostgreSQL
 - an Angular frontend that displays the labs to the learner
 - container build and publishing workflows
-- Kubernetes manifests for deploying the stack
 
 ## Current architecture
 
@@ -40,7 +39,6 @@ pod via Kubernetes `pods/exec`.
 - [backend](backend): Go API server
 - [frontend](frontend): Angular application and frontend container build
 - [db](db): database initialization SQL
-- [k8s](k8s): Kubernetes manifests for the current deployment shape
 - [expose](expose): Traefik Helm values, Ingress, and cert-manager manifests for public HTTPS access
 - [expose.md](expose.md): documentation of the public exposure and TLS setup
 - [.github/workflows](.github/workflows): CI, release, and reusable image
@@ -63,13 +61,19 @@ troubleshooting.
 
 ## Deployment
 
-The repository includes:
+The application repository includes:
 
 - reusable GitHub Actions workflows for build, test, scan, and publish
-- release automation for versioned images
-- Kubernetes manifests under [k8s](k8s) for a simple single-replica deployment
+- release automation that promotes tested images
 
-The current Kubernetes manifests are intentionally simple and are suitable as a base for further environment automation and future release-driven manifest updates.
+The separate [labs-gitops](https://github.com/Tata-Matata/labs-gitops)
+repository owns Kubernetes manifests and staging/production overlays. CI opens
+a staging image-update PR there after publishing images from `main`. Publishing
+a GitHub release after staging is verified opens a production PR that keeps the
+commit-specific image tags and records the human release version.
+
+Configure the `GITOPS_TOKEN` Actions secret in this repository with permission
+to read/write contents and create pull requests in `labs-gitops`.
 
 ## Public access and TLS
 
@@ -90,4 +94,5 @@ The application infrastructure is provisioned from a separate repository:
 
 That repository is responsible for the underlying cluster and node
 infrastructure, while this repository contains the application, container
-images, CI/release workflows, and Kubernetes workload manifests.
+images, and CI/release workflows. Kubernetes workload manifests are managed
+separately in `labs-gitops`.

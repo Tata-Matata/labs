@@ -211,7 +211,7 @@ EXTERNAL-IP is now populated by the CCM. The CCM creates/configures the Hetzner 
 
 **Implementation approach:**
 
-Create `.github/workflows/trivy-expiration-check.yml` that:
+Create `.github/workflows/trivy-expiration-check.yaml` that:
 - Uses `deno` to run a new script `trivy-expiration-check.ts` (similar to trivy-gate.ts)
 - Reuses schema and parsing from existing trivy scripts
 - Uses GitHub Actions secrets for email configuration (SMTP or GitHub Actions email)

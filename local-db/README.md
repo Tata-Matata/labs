@@ -278,7 +278,7 @@ The local Compose setup and the migration image specify the same
 `migrate/migrate` base separately. Before changing its version, update it in
 both locations:
 
-- `local-db/docker-compose.yml`
+- `local-db/docker-compose.yaml`
 - `db/Dockerfile`
 
 From the repository root, verify that the versions match:
