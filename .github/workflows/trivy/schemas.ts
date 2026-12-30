@@ -6,6 +6,7 @@ export const VulnerabilitySchema = z.object({
   InstalledVersion: z.string(),
   FixedVersion: z.string().optional(),
   Severity: z.string(),
+  PkgIdentifier: z.object({ PURL: z.string().optional() }).optional(),
 });
 
 
@@ -13,7 +14,9 @@ export const CveIgnoreEntrySchema = z.object({
   id: z.string(),
   expired_at: z.string(),
   statement: z.string(),
-});
+  image: z.string().min(1),
+  purls: z.array(z.string()).optional(),
+}).passthrough();
 
 export const CveIgnoreSchema = z.object({
   vulnerabilities: z.array(CveIgnoreEntrySchema),

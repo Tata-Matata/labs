@@ -55,3 +55,15 @@ is not considered fixed: it still requires a valid ignore entry or the gate
 fails for manual investigation. The gate's results include the affected
 package, installed version, and fixed version reported by Trivy; a fixed
 package version does not necessarily mean the current base image includes it.
+
+Each image ignore entry requires `image`, matching the CI base-image reference
+without its digest (for example `migrate/migrate:v4.20.1`). CI filters the
+ignore file by base image before passing it to Trivy; the gate uses the same
+`--base_image` value, ignoring the digest when matching. When an entry has
+`purls`, the gate also requires a matching package URL; a missing package URL
+does not match. The filesystem scan does not use this ignore file.
+
+The migration image exceptions apply only to the listed package versions and
+expire on 2027-01-30. Review the upstream release and rescan before renewing
+them; a fixed package version or a change on upstream master does not prove a
+released image contains the fix.

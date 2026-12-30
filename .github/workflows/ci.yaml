@@ -195,6 +195,7 @@ jobs:
             registry: https://hub.docker.com/v2/namespaces
     env:
       COMPONENT: ${{ matrix.component }}
+      BASE_IMAGE: ${{ matrix.base_image }}
       LOCAL_IMAGE: labs-${{ matrix.component }}:ci
       TRIVY_SARIF: trivy-${{ matrix.component }}-results.sarif
       TRIVY_JSON: trivy-${{ matrix.component }}-results.json
@@ -233,9 +234,12 @@ jobs:
         uses: aquasecurity/setup-trivy@v0.3.1
       - name: Trivy scan ${{ matrix.component }} image for CVEs with fixes
         run: |
+          deno run --allow-read=.github/workflows/trivy/trivyignore.yaml \
+            .github/workflows/trivy/trivy-ignore.ts --image "$BASE_IMAGE" \
+            > "$RUNNER_TEMP/trivyignore.yaml"
           trivy image "$LOCAL_IMAGE" \
             --severity HIGH,CRITICAL \
-            --ignorefile .github/workflows/trivy/trivyignore.yaml \
+            --ignorefile "$RUNNER_TEMP/trivyignore.yaml" \
             --format json --output "${{ env.TRIVY_JSON }}" \
             --exit-code 0
           trivy convert --format sarif --output "${{ env.TRIVY_SARIF }}" "${{ env.TRIVY_JSON }}"
@@ -255,7 +259,7 @@ jobs:
             --allow-run=trivy --allow-net \
             .github/workflows/trivy/trivy-gate.ts \
             --trivyreport "${{ env.TRIVY_JSON }}" \
-            --base_image "${{ matrix.base_image }}" \
+            --base_image "$BASE_IMAGE" \
             --registry "${{ matrix.registry }}"
       - name: Log in to GHCR
         if: ${{ needs.gate.outputs.publish_images == 'true' }}
