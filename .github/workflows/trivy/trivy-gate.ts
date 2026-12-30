@@ -30,7 +30,7 @@ try {
   }
 
   console.log(`Trivy found ${vulnerabilities.length}  vulnerabilities`);
-  const results: CveEvalResult[] = await analyzeCVEs(vulnerabilities);
+  const results = await analyzeCVEs(vulnerabilities);
 
   const failures = results.filter((result) => result.error);
 
@@ -51,12 +51,17 @@ try {
 
 async function analyzeCVEs(
   vulnerabilities: Vulnerability[],
-): Promise<CveEvalResult[]> {
-  const results: CveEvalResult[] = [];
+): Promise<CveReport[]> {
+  const results: CveReport[] = [];
 
   for (const cve of vulnerabilities) {
     console.log(`Processing ${cve.VulnerabilityID}`);
-    const result: CveEvalResult = await analyzeCVE(cve);
+    const result: CveReport = {
+      ...await analyzeCVE(cve),
+      package: cve.PkgName,
+      installedVersion: cve.InstalledVersion,
+      fixedVersion: cve.FixedVersion || null,
+    };
 
     console.log(`Result: ${JSON.stringify(result, null, 2)}`);
     console.log(`==========================================================`)
@@ -69,6 +74,12 @@ async function analyzeCVEs(
 interface CveEvalResult {
   cve: string;
   error: string | null;
+}
+
+interface CveReport extends CveEvalResult {
+  package: string;
+  installedVersion: string;
+  fixedVersion: string | null;
 }
 
 async function analyzeCVE(cve: Vulnerability): Promise<CveEvalResult> {

@@ -77,3 +77,67 @@ Deno.test("gate rejects unignored findings without a fixed version", async () =>
     await Deno.remove(path);
   }
 });
+
+Deno.test("gate reports package and fixed-version details for latest base image", async () => {
+  const path = await Deno.makeTempFile({ suffix: ".json" });
+  const digest = "sha256:0123456789abcdef";
+  const server = Deno.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    onListen: () => {},
+  }, () => Response.json({
+    images: [{ architecture: "amd64", digest, last_pushed: "2026-12-30" }],
+  }));
+  try {
+    await Deno.writeTextFile(path, JSON.stringify({
+      Results: [
+        { Target: "alpine", Vulnerabilities: [osVulnerability] },
+        { Target: "migrate", Vulnerabilities: [goVulnerability] },
+      ],
+    }));
+    const port = server.addr.port;
+    const command = new Deno.Command(Deno.execPath(), {
+      args: [
+        "run",
+        "--cached-only",
+        "--allow-read",
+        `--allow-net=127.0.0.1:${port}`,
+        new URL("./trivy-gate.ts", import.meta.url).pathname,
+        "--trivyreport",
+        path,
+        "--base_image",
+        `migrate/migrate:v4.18.3@${digest}`,
+        "--registry",
+        `http://127.0.0.1:${port}/hub.docker.com`,
+      ],
+      stdout: "piped",
+      stderr: "piped",
+    });
+    const result = await command.output();
+    const output = new TextDecoder().decode(result.stdout);
+    const marker = "Found CVEs that require manual intervention: :\n";
+    strictEqual(result.code, 1);
+    const summaryStart = output.lastIndexOf(marker);
+    strictEqual(summaryStart >= 0, true, output);
+    const summary = JSON.parse(output.slice(summaryStart + marker.length));
+    deepStrictEqual(summary, [
+      {
+        cve: osVulnerability.VulnerabilityID,
+        error: "CVE needs manual investigation. It is not in CVE ignore list",
+        package: osVulnerability.PkgName,
+        installedVersion: osVulnerability.InstalledVersion,
+        fixedVersion: osVulnerability.FixedVersion,
+      },
+      {
+        cve: goVulnerability.VulnerabilityID,
+        error: "CVE needs manual investigation. It is not in CVE ignore list",
+        package: goVulnerability.PkgName,
+        installedVersion: goVulnerability.InstalledVersion,
+        fixedVersion: null,
+      },
+    ]);
+  } finally {
+    await server.shutdown();
+    await Deno.remove(path);
+  }
+});

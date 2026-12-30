@@ -52,4 +52,6 @@ The reverse is also true: your filesystem scan won't necessarily detect an Alpin
 The image gate checks vulnerabilities in every Trivy result section, including
 OS packages and language-specific binaries. A finding without `FixedVersion`
 is not considered fixed: it still requires a valid ignore entry or the gate
-fails for manual investigation.
+fails for manual investigation. The gate's results include the affected
+package, installed version, and fixed version reported by Trivy; a fixed
+package version does not necessarily mean the current base image includes it.
