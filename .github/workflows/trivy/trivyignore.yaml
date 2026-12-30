@@ -1,5 +1,35 @@
 vulnerabilities:
 
+  - id: CVE-2026-124747
+    purls:
+      - "pkg:apk/alpine/busybox"
+      - "pkg:apk/alpine/busybox-binsh"
+      - "pkg:apk/alpine/ssl_client"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Temporarily accepted for BusyBox packages in the latest nginx-unprivileged
+      Alpine 3.24 base image; review when the base image is updated.
+
+  - id: CVE-2026-140044
+    purls:
+      - "pkg:apk/alpine/busybox"
+      - "pkg:apk/alpine/busybox-binsh"
+      - "pkg:apk/alpine/ssl_client"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Temporarily accepted for BusyBox packages in the latest nginx-unprivileged
+      Alpine 3.24 base image; review when the base image is updated.
+
+  - id: CVE-2026-38754
+    purls:
+      - "pkg:apk/alpine/busybox"
+      - "pkg:apk/alpine/busybox-binsh"
+      - "pkg:apk/alpine/ssl_client"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Temporarily accepted for BusyBox packages in the latest nginx-unprivileged
+      Alpine 3.24 base image; review when the base image is updated.
+
   # Example
   - id: CVE-2026-111497
     purls:

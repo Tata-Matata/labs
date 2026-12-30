@@ -186,7 +186,7 @@ jobs:
           - component: frontend
             context: ./frontend
             dockerfile: ./frontend/Dockerfile
-            base_image: nginx/nginx-unprivileged:stable-alpine3.24@sha256:3d70878f2682858f4bce0ad924262bf98cd223a73006fc6ffafa53d3d558044e
+            base_image: nginx/nginx-unprivileged:stable-alpine3.24@sha256:eacb615ec4fa54e6b5d0781606f43b015fcee40016a309be63f22b41464d0ec8
             registry: https://hub.docker.com/v2/namespaces
           - component: migrations
             context: .
