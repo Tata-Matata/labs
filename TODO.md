@@ -1,5 +1,9 @@
 # TODO
 
+## CNPG Backup for Postgres
+
+Basic backups are not automatic unless explicitly configured. CNPG manages PostgreSQL, but a backup destination must also be configured.
+
 ## Migration to https will break on sameOrigin check in origin.go if there is tls termination on the load balancer
 
 #### Background
@@ -145,6 +149,7 @@ Be careful with already existing nodes, check Hetzner docs
 
 5. The Service becomes LoadBalancer
 
+```
 apiVersion: v1
 kind: Service
 metadata:
@@ -162,7 +167,7 @@ spec:
       port: 80
       targetPort: 80
 
-
+```
 Kubernetes will allocate a NodePort automatically, for example:
 
 80:30105/TCP
@@ -170,12 +175,16 @@ Kubernetes will allocate a NodePort automatically, for example:
 
 And now:
 
+```
 kubectl get svc labs-frontend
+```
 
 should eventually look like:
 
+```
 NAME            TYPE           CLUSTER-IP       EXTERNAL-IP      PORT(S)
 labs-frontend   LoadBalancer   10.104.119.111   1.2.3.4          80:30105/TCP
+```
 
 EXTERNAL-IP is now populated by the CCM. The CCM creates/configures the Hetzner LB and writes its address into the Service status.
 
@@ -202,7 +211,7 @@ EXTERNAL-IP is now populated by the CCM. The CCM creates/configures the Hetzner 
 
 **Implementation approach:**
 
-Create `.github/workflows/trivy-expiration-check.yml` that:
+Create `.github/workflows/trivy-expiration-check.yaml` that:
 - Uses `deno` to run a new script `trivy-expiration-check.ts` (similar to trivy-gate.ts)
 - Reuses schema and parsing from existing trivy scripts
 - Uses GitHub Actions secrets for email configuration (SMTP or GitHub Actions email)
@@ -220,3 +229,36 @@ kubeadm certs check-expiration
 as alternative to TLS termination at ingress controller
 
 s. expose.md
+
+
+## Add to Ansible configuration CNPG installation with Helm?
+
+```
+helm repo add cnpg https://cloudnative-pg.github.io/charts
+helm repo update
+helm search repo cnpg/cloudnative-pg --versions
+```
+
+Install the operator:
+
+```
+helm upgrade --install cnpg \
+  cnpg/cloudnative-pg \
+  --namespace cnpg-system \
+  --create-namespace \
+  --wait
+```
+
+This deploys:
+
+- The CNPG controller
+- Webhook services
+- CNPG Custom Resource Definitions
+- Cluster-wide RBAC resources
+
+Validate:
+
+```
+kubectl get pods -n cnpg-system
+kubectl get crd | grep postgresql.cnpg.io
+```

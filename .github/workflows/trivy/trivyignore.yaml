@@ -1,7 +1,316 @@
 vulnerabilities:
 
+  - id: CVE-2026-124747
+    image: "nginx/nginx-unprivileged:stable-alpine3.24"
+    purls:
+      - "pkg:apk/alpine/busybox"
+      - "pkg:apk/alpine/busybox-binsh"
+      - "pkg:apk/alpine/ssl_client"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Temporarily accepted for BusyBox packages in the latest nginx-unprivileged
+      Alpine 3.24 base image; review when the base image is updated.
+
+  - id: CVE-2026-140044
+    image: "nginx/nginx-unprivileged:stable-alpine3.24"
+    purls:
+      - "pkg:apk/alpine/busybox"
+      - "pkg:apk/alpine/busybox-binsh"
+      - "pkg:apk/alpine/ssl_client"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Temporarily accepted for BusyBox packages in the latest nginx-unprivileged
+      Alpine 3.24 base image; review when the base image is updated.
+
+  - id: CVE-2026-38754
+    image: "nginx/nginx-unprivileged:stable-alpine3.24"
+    purls:
+      - "pkg:apk/alpine/busybox"
+      - "pkg:apk/alpine/busybox-binsh"
+      - "pkg:apk/alpine/ssl_client"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Temporarily accepted for BusyBox packages in the latest nginx-unprivileged
+      Alpine 3.24 base image; review when the base image is updated.
+
+  # Migration image v4.20.1: no later release or rebuild date was announced as
+  # of 2026-12-30. These exceptions expire alongside the existing image ignores.
+  # A rebuilt image must be scanned to verify which fixes it actually contains.
+  - id: CVE-2026-124747
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:apk/alpine/busybox@1.37.0-r31"
+      - "pkg:apk/alpine/busybox-binsh@1.37.0-r31"
+      - "pkg:apk/alpine/ssl_client@1.37.0-r31"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Temporarily accepted for BusyBox packages in migrate v4.20.1; review
+      when a rebuilt base image is available.
+
+  - id: CVE-2026-140044
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:apk/alpine/busybox@1.37.0-r31"
+      - "pkg:apk/alpine/busybox-binsh@1.37.0-r31"
+      - "pkg:apk/alpine/ssl_client@1.37.0-r31"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Temporarily accepted for BusyBox packages in migrate v4.20.1; review
+      when a rebuilt base image is available.
+
+  - id: CVE-2026-38754
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:apk/alpine/busybox@1.37.0-r31"
+      - "pkg:apk/alpine/busybox-binsh@1.37.0-r31"
+      - "pkg:apk/alpine/ssl_client@1.37.0-r31"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Alpine fixed BusyBox in 1.37.0-r33. The migrate v4.20.1 image contains
+      1.37.0-r31; a rebuilt image must be scanned to verify the fix.
+
+  - id: CVE-2026-107494
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:apk/alpine/libcrypto3@3.5.8-r0"
+      - "pkg:apk/alpine/libssl3@3.5.8-r0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Alpine fixed libcrypto3 and libssl3 in 3.5.10-r0, available in Alpine
+      3.24. Migrate's Dockerfile runs apk upgrade during its build; a rebuild
+      could pick up the fix, but the pinned image does not.
+
+  - id: CVE-2026-124709
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:apk/alpine/libcrypto3@3.5.8-r0"
+      - "pkg:apk/alpine/libssl3@3.5.8-r0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Alpine fixed libcrypto3 and libssl3 in 3.5.9-r2; 3.5.10-r0 is available.
+      Migrate's Dockerfile runs apk upgrade during its build; a rebuild could
+      pick up the fix, but the pinned image does not.
+
+  - id: CVE-2026-107891
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:apk/alpine/musl@1.2.6-r2"
+      - "pkg:apk/alpine/musl-utils@1.2.6-r2"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Alpine fixed musl and musl-utils in 1.2.6-r3; 1.2.6-r5 is available.
+      Migrate's Dockerfile runs apk upgrade during its build; a rebuild could
+      pick up the fix, but the pinned image does not.
+
+  - id: CVE-2026-85091
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:apk/alpine/zlib@1.3.2-r0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Alpine fixed zlib in 1.3.2-r1; 1.4-r0 is available. Migrate's Dockerfile
+      runs apk upgrade during its build; a rebuild could pick up the fix, but
+      the pinned image does not.
+
+  - id: CVE-2026-116587
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/github.com/go-jose/go-jose/v4@v4.1.4"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      go-jose is fixed in 4.1.6, already on migrate master. A PR proposes
+      4.1.9: https://github.com/golang-migrate/migrate/pull/1485.
+      The binary must be rebuilt to include the fix.
+
+  - id: CVE-2026-32286
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/github.com/jackc/pgproto3/v2@v2.3.3"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      No patched pgproto3/v2 version is listed in
+      https://github.com/advisories/GHSA-jqcq-xjh3-6g23. A malicious or
+      compromised PostgreSQL server could crash the client with a malformed
+      response. The unmerged https://github.com/golang-migrate/migrate/pull/1489
+      proposes removing pgx/v4; it has breaking changes and a rebuilt image
+      must be scanned to confirm the old dependency is gone.
+
+  - id: CVE-2026-116591
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/github.com/klauspost/compress@v1.16.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      klauspost/compress is fixed in 1.20.2, already on migrate master via
+      https://github.com/golang-migrate/migrate/pull/1483. The binary must be
+      rebuilt to include the fix.
+
+  - id: CVE-2026-63209
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/github.com/klauspost/compress@v1.16.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      klauspost/compress is fixed in 1.18.7; migrate master has 1.20.2 via
+      https://github.com/golang-migrate/migrate/pull/1483. The binary must be
+      rebuilt to include the fix.
+
+  - id: CVE-2026-56854
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/golang.org/x/crypto@v0.53.0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      x/crypto is fixed in 0.55.0; migrate master has 0.62.0 via
+      https://github.com/golang-migrate/migrate/pull/1483. The binary must be
+      rebuilt to include the fix.
+
+  - id: CVE-2026-39821
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/golang.org/x/net@v0.56.0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      x/net is fixed in 0.57.0; migrate master has 0.65.0 via
+      https://github.com/golang-migrate/migrate/pull/1483. The binary must be
+      rebuilt to include the fix.
+
+  - id: CVE-2026-78661
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/golang.org/x/net@v0.56.0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      x/net is fixed in 0.62.0; migrate master has 0.65.0 via
+      https://github.com/golang-migrate/migrate/pull/1483. The binary must be
+      rebuilt to include the fix.
+
+  - id: CVE-2026-78669
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/golang.org/x/net@v0.56.0"
+      - "pkg:golang/stdlib@v1.26.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      x/net is fixed in 0.60.0; migrate master has 0.65.0 via
+      https://github.com/golang-migrate/migrate/pull/1483. Go stdlib is fixed
+      in 1.26.9 or 1.27.2. The binary must be rebuilt with a fixed Go toolchain
+      and dependency; upgrading Alpine packages alone cannot fix it.
+
+  - id: CVE-2026-97044
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/golang.org/x/net@v0.56.0"
+      - "pkg:golang/stdlib@v1.26.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      x/net is fixed in 0.64.0; migrate master has 0.65.0 via
+      https://github.com/golang-migrate/migrate/pull/1483. Go stdlib is fixed
+      in 1.26.12 or 1.27.5. The binary must be rebuilt with a fixed Go
+      toolchain and dependency; upgrading Alpine packages alone cannot fix it.
+
+  - id: CVE-2026-56851
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/golang.org/x/text@v0.38.0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      x/text is fixed in 0.41.0; migrate master has 0.45.0. The binary must
+      be rebuilt to include the fix.
+
+  - id: CVE-2026-56852
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/golang.org/x/text@v0.38.0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      x/text is fixed in 0.39.0; migrate master has 0.45.0. The binary must
+      be rebuilt to include the fix.
+
+  - id: CVE-2026-84304
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/google.golang.org/grpc@v1.82.0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      gRPC is fixed in 1.83.1; migrate master has 1.83.2. The binary must be
+      rebuilt to include the fix.
+
+  - id: CVE-2026-84445
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/google.golang.org/grpc@v1.82.0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      gRPC is fixed in 1.82.2 or 1.83.2, among other versions; migrate master
+      has 1.83.2. The binary must be rebuilt to include the fix.
+
+  - id: GHSA-hrxh-6v49-42gf
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/google.golang.org/grpc@v1.82.0"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      gRPC is fixed in 1.82.1; migrate master has 1.83.2. The binary must be
+      rebuilt to include the fix.
+
+  - id: CVE-2026-111943
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/stdlib@v1.26.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Go stdlib is fixed in 1.26.10 or 1.27.3. The binary must be rebuilt with
+      a fixed Go toolchain; upgrading Alpine packages alone cannot fix it.
+
+  - id: CVE-2026-78667
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/stdlib@v1.26.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Go stdlib is fixed in 1.26.9 or 1.27.2. The binary must be rebuilt with
+      a fixed Go toolchain; upgrading Alpine packages alone cannot fix it.
+
+  - id: CVE-2026-97031
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/stdlib@v1.26.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Go stdlib is fixed in 1.26.9 or 1.27.2. The binary must be rebuilt with
+      a fixed Go toolchain; upgrading Alpine packages alone cannot fix it.
+
+  - id: CVE-2026-97048
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/stdlib@v1.26.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Go stdlib is fixed in 1.26.12 or 1.27.5. The binary must be rebuilt with
+      a fixed Go toolchain; upgrading Alpine packages alone cannot fix it.
+
+  - id: CVE-2026-97049
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/stdlib@v1.26.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Go stdlib is fixed in 1.26.12 or 1.27.5. The binary must be rebuilt with
+      a fixed Go toolchain; upgrading Alpine packages alone cannot fix it.
+
+  - id: CVE-2026-97053
+    image: "migrate/migrate:v4.20.1"
+    purls:
+      - "pkg:golang/stdlib@v1.26.7"
+    expired_at: "2027-01-30T00:00:00Z"
+    statement: >
+      Go stdlib is fixed in 1.26.12 or 1.27.5. The binary must be rebuilt with
+      a fixed Go toolchain; upgrading Alpine packages alone cannot fix it.
+
   # Example
   - id: CVE-2026-111497
+    image: "gcr.io/distroless/static-debian12"
     purls:
       - "pkg:apk/alpine/brotli"
     expired_at: "2026-10-15T00:00:00Z"

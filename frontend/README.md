@@ -18,7 +18,7 @@ The enforcement points are:
 	fail when the active runtime does not satisfy the declared engines.
 - [Dockerfile](Dockerfile): pins the Node.js image used for the frontend build
 	stage, so container builds use the same runtime contract.
-- [image-pipeline.yml](../.github/workflows/image-pipeline.yml): pins the Node.js
+- [ci.yaml](../.github/workflows/ci.yaml): pins the Node.js
 	version used by the GitHub Actions frontend test job.
 
 In practice, this means runtime drift is rejected in three places:

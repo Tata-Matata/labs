@@ -1,17 +1,12 @@
 import { parseArgs } from "@std/cli";
-import { parse } from "@std/yaml";
-import { parseReport } from "./trivy-parse-report.ts";
+import { processTrivyReport, readTrivyReportFromFile } from "./trivy-parse-report.ts";
+import { matchesIgnore, readImageIgnores } from "./trivy-ignore.ts";
 import {
   type CveIgnoreEntry,
-  CveIgnoreEntrySchema,
-  CveIgnoreFile,
-  CveIgnoreSchema,
   type DockerhubImage,
   DockerhubSchema,
   type GcrIoImage,
   GcrIoSchema,
-  type TrivyReport,
-  TrivyReportSchema,
   type Vulnerability,
 } from "./schemas.ts";
 import { z } from "zod";
@@ -21,18 +16,21 @@ try {
   // JS object!
   const args = parseArgs(Deno.args);
   console.log(`Script args ${JSON.stringify(args, null, 2)}`);
+  if (typeof args.base_image !== "string" || !args.base_image.split("@")[0]) {
+    throw new Error("A base image name is required via --base_image");
+  }
 
   Deno.statSync(args.trivyreport);
   console.log(`Parsing Trivy report ${args.trivyreport}`);
 
-  const vulnerabilities = await parseReport(args.trivyreport);
+  const vulnerabilities = await readTrivyReportFromFile(args.trivyreport);
   if (vulnerabilities.length === 0) {
     console.log("No vulnerabilities found");
     Deno.exit(0);
   }
 
   console.log(`Trivy found ${vulnerabilities.length}  vulnerabilities`);
-  const results: CveEvalResult[] = await analyzeCVEs(vulnerabilities);
+  const results = await analyzeCVEs(vulnerabilities);
 
   const failures = results.filter((result) => result.error);
 
@@ -53,12 +51,17 @@ try {
 
 async function analyzeCVEs(
   vulnerabilities: Vulnerability[],
-): Promise<CveEvalResult[]> {
-  const results: CveEvalResult[] = [];
+): Promise<CveReport[]> {
+  const results: CveReport[] = [];
 
   for (const cve of vulnerabilities) {
     console.log(`Processing ${cve.VulnerabilityID}`);
-    const result: CveEvalResult = await analyzeCVE(cve);
+    const result: CveReport = {
+      ...await analyzeCVE(cve),
+      package: cve.PkgName,
+      installedVersion: cve.InstalledVersion,
+      fixedVersion: cve.FixedVersion || null,
+    };
 
     console.log(`Result: ${JSON.stringify(result, null, 2)}`);
     console.log(`==========================================================`)
@@ -71,6 +74,12 @@ async function analyzeCVEs(
 interface CveEvalResult {
   cve: string;
   error: string | null;
+}
+
+interface CveReport extends CveEvalResult {
+  package: string;
+  installedVersion: string;
+  fixedVersion: string | null;
 }
 
 async function analyzeCVE(cve: Vulnerability): Promise<CveEvalResult> {
@@ -192,9 +201,7 @@ async function runTrivyScan(image: string): Promise<Vulnerability[]> {
     throw new Error(`Trivy failed: ${new TextDecoder().decode(stderr)}`);
   }
 
-  const report: TrivyReport = TrivyReportSchema.parse(JSON.parse(output));
-  const vulnerabilities: Vulnerability[] = report.Results[0].Vulnerabilities ??
-    [];
+  const vulnerabilities = processTrivyReport(JSON.parse(output));
 
   console.log(
     `Found ${vulnerabilities.length} vulnerabilities in Trivy scan for image ${image}`,
@@ -308,7 +315,8 @@ function gcr(registry: string): boolean {
 async function checkCveInIgnoreList(
   cve: Vulnerability,
 ): Promise<CveEvalResult> {
-  const cveIgnores: CveIgnoreEntry[] = await parseTrivyIgnore();
+  const args = parseArgs(Deno.args);
+  const cveIgnores: CveIgnoreEntry[] = await readImageIgnores(args.base_image);
   const cveIgnoreEntry: CveIgnoreEntry | null = cveInIgnoreList(
     cve,
     cveIgnores,
@@ -355,7 +363,7 @@ function cveInIgnoreList(
 ): CveIgnoreEntry | null {
 
   for (const ignore of ignoreList) {
-    if (ignore.id === cve.VulnerabilityID) {
+    if (matchesIgnore(ignore, cve)) {
       console.log(
         `CVE ${cve.VulnerabilityID} found in Trivy ignore  list ${ignore}`,
       );
@@ -365,25 +373,4 @@ function cveInIgnoreList(
   }
 
   return null;
-}
-async function parseTrivyIgnore(): Promise<CveIgnoreEntry[]> {
-
-  //import.meta.url is a built-in JavaScript/TypeScript property 
-  // that returns the URL of the currently executing module.
-  // file:///home/runner/work/my-repo/my-repo/.github/workflows/trivy/trivy-gate.ts
-  console.log(import.meta.url);
-
-  //import.meta.url resolves the relative path against the URL of this script trivy-gate.ts
-  const filePath = new URL(
-    "./trivyignore.yaml",
-    import.meta.url,
-  );
-
-  const content = await Deno.readTextFile(filePath);
-  const ignoreFile: CveIgnoreFile = CveIgnoreSchema.parse(parse(content))
-  const cveIgnores: CveIgnoreEntry[] = ignoreFile.vulnerabilities
-
-  console.log(`List of ignored CVEs from ${filePath}:\n${JSON.stringify(cveIgnores, null, 2)}`);
-
-  return cveIgnores ?? [];
 }
