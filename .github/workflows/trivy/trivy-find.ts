@@ -1,5 +1,5 @@
 import { parseArgs } from "@std/cli";
-import { parseReport } from "./trivy-parse-report.ts";
+import { readTrivyReportFromFile } from "./trivy-parse-report.ts";
 import {
   type Vulnerability,
 } from "./schemas.ts";
@@ -10,7 +10,7 @@ try {
   const args = parseArgs(Deno.args);
   console.log(`Script args ${JSON.stringify(args, null, 2)}`);
 
-  const vulnerabilities: Vulnerability[] = await parseReport(args.trivyreport);
+  const vulnerabilities: Vulnerability[] = await readTrivyReportFromFile(args.trivyreport);
   if (vulnerabilities.length === 0) {
     console.log("No vulnerabilities found");
     Deno.exit(0);

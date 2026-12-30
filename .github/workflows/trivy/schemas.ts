@@ -4,7 +4,7 @@ export const VulnerabilitySchema = z.object({
   VulnerabilityID: z.string(),
   PkgName: z.string(),
   InstalledVersion: z.string(),
-  FixedVersion: z.string(),
+  FixedVersion: z.string().optional(),
   Severity: z.string(),
 });
 

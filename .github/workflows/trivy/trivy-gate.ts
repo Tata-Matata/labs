@@ -1,6 +1,6 @@
 import { parseArgs } from "@std/cli";
 import { parse } from "@std/yaml";
-import { parseReport } from "./trivy-parse-report.ts";
+import { processTrivyReport, readTrivyReportFromFile } from "./trivy-parse-report.ts";
 import {
   type CveIgnoreEntry,
   CveIgnoreEntrySchema,
@@ -10,8 +10,6 @@ import {
   DockerhubSchema,
   type GcrIoImage,
   GcrIoSchema,
-  type TrivyReport,
-  TrivyReportSchema,
   type Vulnerability,
 } from "./schemas.ts";
 import { z } from "zod";
@@ -25,7 +23,7 @@ try {
   Deno.statSync(args.trivyreport);
   console.log(`Parsing Trivy report ${args.trivyreport}`);
 
-  const vulnerabilities = await parseReport(args.trivyreport);
+  const vulnerabilities = await readTrivyReportFromFile(args.trivyreport);
   if (vulnerabilities.length === 0) {
     console.log("No vulnerabilities found");
     Deno.exit(0);
@@ -192,9 +190,7 @@ async function runTrivyScan(image: string): Promise<Vulnerability[]> {
     throw new Error(`Trivy failed: ${new TextDecoder().decode(stderr)}`);
   }
 
-  const report: TrivyReport = TrivyReportSchema.parse(JSON.parse(output));
-  const vulnerabilities: Vulnerability[] = report.Results[0].Vulnerabilities ??
-    [];
+  const vulnerabilities = processTrivyReport(JSON.parse(output));
 
   console.log(
     `Found ${vulnerabilities.length} vulnerabilities in Trivy scan for image ${image}`,

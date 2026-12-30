@@ -1,12 +1,14 @@
 import {
-  type TrivyReport,
   TrivyReportSchema,
-  type TrivyResult,
   type Vulnerability,
 } from "./schemas.ts";
 
+export function processTrivyReport(data: unknown): Vulnerability[] {
+  const report = TrivyReportSchema.parse(data);
+  return report.Results.flatMap((result) => result.Vulnerabilities ?? []);
+}
 
-export async function parseReport(filePath: string): Promise<Vulnerability[]> {
+export async function readTrivyReportFromFile(filePath: string): Promise<Vulnerability[]> {
   const exists = await Deno.statSync(filePath).isFile;
 
   if(!exists){
@@ -18,13 +20,5 @@ export async function parseReport(filePath: string): Promise<Vulnerability[]> {
   const rawContent = await Deno.readTextFile(filePath);
   const jsonData = JSON.parse(rawContent);
 
-  // runtime and compile time schema check
-  const report: TrivyReport = TrivyReportSchema.parse(jsonData);
-
-  const results: TrivyResult[] = report.Results;
-
-  // Vulnerabilities may theoretically be missing in json
-  const vulnerabilities: Vulnerability[] = results[0].Vulnerabilities ?? [];
-
-  return vulnerabilities;
+  return processTrivyReport(jsonData);
 }
